@@ -74,11 +74,23 @@ export async function verifyAndStoreFunding(db, sessionId, user) {
   return { outcome: "ok", funding: serializeFunding(saved) };
 }
 
-export async function listFundings(db, user) {
+export async function listFundings(db) {
   const collection = db.collection("fundings");
   const docs = await collection
-    .find({ userId: user.id })
+    .find(
+      {},
+      { projection: { userName: 1, amount: 1, createdAt: 1 } },
+    )
     .sort({ createdAt: -1, _id: -1 })
     .toArray();
-  return docs.map(serializeFunding);
+
+  return docs.map((doc) => ({
+    id: doc._id?.toString(),
+    userName: doc.userName || "Anonymous supporter",
+    amount: doc.amount,
+    createdAt:
+      doc.createdAt instanceof Date
+        ? doc.createdAt.toISOString()
+        : doc.createdAt || null,
+  }));
 }

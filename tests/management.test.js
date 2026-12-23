@@ -84,6 +84,11 @@ test("stats and chart methods return expected shapes", async () => {
           aggregate() { return { toArray: async () => [{ _id: "2026-12-23", count: 4 }] }; },
         };
       }
+      if (name === "fundings") {
+        return {
+          aggregate() { return { toArray: async () => [{ total: 1250 }] }; },
+        };
+      }
       throw new Error(`unexpected collection ${name}`);
     },
   };
@@ -91,6 +96,7 @@ test("stats and chart methods return expected shapes", async () => {
   assert.equal(stats.totalUsers, 5);
   assert.equal(stats.totalDonors, 2);
   assert.equal(stats.totalRequests, 10);
+  assert.equal(stats.totalFunding, 1250);
   const chart = await getRequestChart(db, "daily");
   assert.deepEqual(chart, [{ label: "2026-12-23", count: 4 }]);
 });

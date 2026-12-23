@@ -19,19 +19,16 @@ The API owns all business rules and security decisions for RoktoSetu:
 - create Stripe Checkout sessions (test mode) and verify payments idempotently,
 - store contact messages.
 
-## Status
+## Key Features
 
-| Phase | Scope | Status |
-| --- | --- | --- |
-| 1 | Setup: Express 5 scaffold, modular folders, DB connection layer, health check, env template | ✅ Done |
-| 2 | JWT verification middleware (JWKS), role/active guards | ✅ Done |
-| 3 | Contact form endpoint (`POST /api/contacts`) | ✅ Done |
-| 5 | Donation request module: create, my requests (filter + pagination), detail, edit, delete, status | ✅ Done |
-| 6 | Public pending list + atomic donate | ✅ Done |
-| 7 | Users, stats, charts | ✅ Done |
-| 8 | Donor search endpoint | ✅ Done |
-| 9 | Stripe Checkout + verify + funding history | ✅ Done |
-| 11 | Production deployment checks | ✅ Deployed |
+- JWT authentication with Better Auth JWKS verification
+- Role and active-account authorization
+- Donation request CRUD and atomic donor acceptance
+- Public request and active-donor search endpoints
+- Admin user and role management
+- Volunteer/admin request management and chart data
+- Stripe Checkout verification and funding history
+- Contact message storage
 
 ## Tech stack and npm packages
 
@@ -192,5 +189,6 @@ Conventions: `/public` and `/mine` are declared before `/:id`; list endpoints ac
 
 ## Git workflow
 
-- Server repository (`red-hope-server`): target 17 meaningful commits (minimum required: 12).
-- Commit after each completed, tested milestone. No empty or padding commits, no force pushes.
+- Commit after each completed, tested milestone.
+- No empty or padding commits.
+- No force pushes.

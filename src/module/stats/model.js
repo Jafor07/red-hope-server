@@ -1,17 +1,31 @@
 export async function getDashboardStats(db) {
   const users = db.collection("user");
   const requests = db.collection("donationRequests");
+  const fundings = db.collection("fundings");
 
-  const [totalUsers, totalDonors, totalRequests, pending, inprogress, done, canceled] =
-    await Promise.all([
-      users.countDocuments({}),
-      users.countDocuments({ role: "donor" }),
-      requests.countDocuments({}),
-      requests.countDocuments({ status: "pending" }),
-      requests.countDocuments({ status: "inprogress" }),
-      requests.countDocuments({ status: "done" }),
-      requests.countDocuments({ status: "canceled" }),
-    ]);
+  const [
+    totalUsers,
+    totalDonors,
+    totalRequests,
+    pending,
+    inprogress,
+    done,
+    canceled,
+    fundingRows,
+  ] = await Promise.all([
+    users.countDocuments({}),
+    users.countDocuments({ role: "donor" }),
+    requests.countDocuments({}),
+    requests.countDocuments({ status: "pending" }),
+    requests.countDocuments({ status: "inprogress" }),
+    requests.countDocuments({ status: "done" }),
+    requests.countDocuments({ status: "canceled" }),
+    fundings.aggregate([
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]).toArray(),
+  ]);
+
+  const totalFunding = Number(fundingRows[0]?.total) || 0;
 
   return {
     totalUsers,
@@ -21,6 +35,7 @@ export async function getDashboardStats(db) {
     inprogressRequests: inprogress,
     doneRequests: done,
     canceledRequests: canceled,
+    totalFunding,
   };
 }
 

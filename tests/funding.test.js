@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ObjectId } from "mongodb";
-import { validateCheckoutAmount, serializeFunding } from "../src/module/funding/model.js";
+import { validateCheckoutAmount, serializeFunding, listFundings } from "../src/module/funding/model.js";
 
 const baseUrl = process.env.TEST_BASE_URL || "http://localhost:5000";
 
@@ -28,6 +28,42 @@ test("funding serialization exposes only safe funding fields", () => {
   assert.equal(record.currency, "bdt");
   assert.equal(record.stripeSessionId, "cs_test_example");
   assert.equal(record.email, undefined);
+});
+
+test("funding history lists all users while hiding Stripe and account ids", async () => {
+  const db = {
+    collection(name) {
+      assert.equal(name, "fundings");
+      return {
+        find(filter, options) {
+          assert.deepEqual(filter, {});
+          assert.deepEqual(options.projection, { userName: 1, amount: 1, createdAt: 1 });
+          return {
+            sort() { return this; },
+            async toArray() {
+              return [{
+                _id: new ObjectId(),
+                userName: "Community Donor",
+                amount: 750,
+                createdAt: new Date("2026-12-23T00:00:00Z"),
+                userId: "private-user-id",
+                stripeSessionId: "private-session",
+                paymentIntentId: "private-payment",
+              }];
+            },
+          };
+        },
+      };
+    },
+  };
+
+  const history = await listFundings(db, { id: "another-user" });
+  assert.equal(history.length, 1);
+  assert.equal(history[0].userName, "Community Donor");
+  assert.equal(history[0].amount, 750);
+  assert.equal(history[0].userId, undefined);
+  assert.equal(history[0].stripeSessionId, undefined);
+  assert.equal(history[0].paymentIntentId, undefined);
 });
 
 test("funding routes require authentication", async () => {
