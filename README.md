@@ -83,7 +83,7 @@ Copy `.env.example` to `.env`. **Never commit `.env`** - only `.env.example` wit
 
 `MONGODB_URI` and `DB_NAME` must match the client. In production, `CLIENT_URL` must equal the client's `BETTER_AUTH_URL` exactly.
 
-## Phase 11 - deployment checklist
+## Deployment checklist
 
 `vercel.json` routes every Express request to `server.js`, while `server.js` exports the app and only listens outside production.
 
