@@ -29,7 +29,7 @@ The API owns all business rules and security decisions for RoktoSetu:
 | 5 | Donation request module: create, my requests (filter + pagination), detail, edit, delete, status | ✅ Done |
 | 6 | Public pending list + atomic donate | ✅ Done |
 | 7 | Users, stats, charts | ✅ Done |
-| 8 | Donor search endpoint | ⏳ Planned |
+| 8 | Donor search endpoint | ✅ Done |
 | 9 | Stripe Checkout + verify + funding history | ⏳ Planned |
 | 11 | Production deployment checks | ⏳ Planned |
 

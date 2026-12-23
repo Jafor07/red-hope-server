@@ -6,6 +6,7 @@ import contactRoutes from "./module/contact/route.js";
 import donationRequestRoutes from "./module/donationRequest/route.js";
 import userRoutes from "./module/user/route.js";
 import statsRoutes from "./module/stats/route.js";
+import donorRoutes from "./module/donor/route.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -33,6 +34,7 @@ app.use("/api/contacts", contactRoutes);
 app.use("/api/donation-requests", donationRequestRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/stats", statsRoutes);
+app.use("/api/donors", donorRoutes);
 
 // Later phases mount fundings under /api here.
 
