@@ -6,6 +6,15 @@ This is the **Express 5 + MongoDB REST API** for RoktoSetu, the blood donation p
 - **Client repository:** https://github.com/Jafor07/red-hope-client
 - **Assignment:** Programming Hero Assignment 10 - Blood Donation Application (CAT_0002)
 
+## Test Admin Account
+
+Use this account only for assignment testing and demonstration:
+
+- **Email:** `p7.admin.1798041482867@example.com`
+- **Password:** `P7Admin123!`
+
+The account has the `admin` role and can access All Users, All Donation Requests, dashboard statistics and role/status management.
+
 ## Purpose
 
 The API owns all business rules and security decisions for RoktoSetu:
@@ -79,7 +88,7 @@ Copy `.env.example` to `.env`. **Never commit `.env`** - only `.env.example` wit
 | `MONGODB_URI` | Yes | MongoDB Atlas connection string (same as client) |
 | `DB_NAME` | Yes | Database name, default `roktosetu` (must match client) |
 | `CLIENT_URL` | Yes | Exact client origin, e.g. `http://localhost:3000`; used for CORS and JWT issuer/audience/JWKS. No trailing slash. |
-| `STRIPE_SECRET_KEY` | Phase 9 | Stripe secret key in test mode (`sk_test_...`) |
+| `STRIPE_SECRET_KEY` | Yes, for funding | Stripe secret key in test mode (`sk_test_...`) |
 
 `MONGODB_URI` and `DB_NAME` must match the client. In production, `CLIENT_URL` must equal the client's `BETTER_AUTH_URL` exactly.
 
@@ -137,11 +146,11 @@ tests/
   donationRequest.test.js              # request validation, query parsing, 401 checks and live model/ownership tests
 ```
 
-Phase modules now include `user`, `funding`, `stats`, `donor`, and `donationRequest` under `src/module/`, each with modular route/controller/model files.
+Feature modules include `auth`, `contact`, `user`, `funding`, `stats`, `donor`, `donationRequest`, and `health` under `src/module/`, each with modular route/controller/model files.
 
 ## API endpoints
 
-Implemented in Phases 1–5:
+Implemented endpoints:
 
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |
@@ -155,6 +164,18 @@ Implemented in Phases 1–5:
 | PATCH | `/api/donation-requests/:id` | Owner or admin | Updates only the form fields and returns `{ message, request }`. Status, requester and donor fields can never be changed here |
 | DELETE | `/api/donation-requests/:id` | Owner or admin | Deletes the request and returns `{ message, id }` |
 | PATCH | `/api/donation-requests/:id/status` | Owner, volunteer or admin | Changes an `inprogress` request to `done` or `canceled` only. Any other body status → `400`; not in progress → `409`; `403` for a donor who is not the owner |
+| GET | `/api/donation-requests/public` | Public | Returns pending donation requests only, with public-safe fields |
+| GET | `/api/donation-requests` | Volunteer, admin | Returns all requests with status filtering and pagination |
+| PATCH | `/api/donation-requests/:id/donate` | Active user, not requester | Atomically changes pending to in progress |
+| GET | `/api/donors/search` | Public | Finds active donors by blood group, district and upazila |
+| GET | `/api/users` | Admin | Lists users with status filtering and pagination |
+| PATCH | `/api/users/:id/status` | Admin | Blocks or unblocks a different user |
+| PATCH | `/api/users/:id/role` | Admin | Changes a different user's role |
+| GET | `/api/stats` | Volunteer, admin | Returns live user, funding and request totals |
+| GET | `/api/stats/chart` | Volunteer, admin | Returns daily, weekly or monthly donation-request chart data |
+| GET | `/api/fundings` | Logged in | Returns verified community funding records |
+| POST | `/api/fundings/checkout` | Logged in | Creates a Stripe Checkout session |
+| POST | `/api/fundings/verify` | Logged in | Verifies an owned paid session and stores it once |
 
 Contact validation (server-side, `src/module/contact/model.js`): name 2–80 characters (trimmed, inner whitespace collapsed), valid email up to 254 characters (trimmed and lower-cased), message 10–2000 characters (trimmed). Only those three fields and a server-set `createdAt` are stored; any other field in the body is ignored.
 
@@ -162,18 +183,6 @@ Donation request validation (server-side, `src/module/donationRequest/model.js`)
 
 How the JWT check works: the client calls `authClient.token()` (Better Auth JWT plugin) and sends `Authorization: Bearer <token>`. `verifyToken` checks the signature against `${CLIENT_URL}/api/auth/jwks` with issuer and audience equal to `CLIENT_URL`, rejects missing/malformed/expired/tampered tokens with `401`, then loads the user by `_id = new ObjectId(payload.sub)` from the `user` collection. Every protected route composes it with `requireRole(...)` and/or `requireActive` from `src/middleware/requireRole.js`.
 
-Planned endpoints (per the build guide):
-
-| Method | Endpoint | Access |
-| --- | --- | --- |
-| GET | `/api/donation-requests/public` | Public (pending only) |
-| PATCH | `/api/donation-requests/:id/donate` | Active user, not the requester |
-| GET | `/api/donation-requests` | Volunteer, admin |
-| GET | `/api/donors/search` | Public (active donors, no private data) |
-| GET | `/api/users`, PATCH `/api/users/:id/status`, PATCH `/api/users/:id/role` | Admin |
-| GET | `/api/stats`, `/api/stats/chart` | Volunteer, admin |
-| GET | `/api/fundings` | Logged in |
-| POST | `/api/fundings/checkout`, `/api/fundings/verify` | Logged in |
 
 Conventions: `/public` and `/mine` are declared before `/:id`; list endpoints accept `page` (10 per page) and return `{ data, total, page, totalPages }`; invalid body → `400`, missing/bad token → `401`, not allowed → `403`, missing → `404`, conflict/duplicate → `409`.
 
@@ -183,7 +192,7 @@ Conventions: `/public` and `/mine` are declared before `/:id`; list endpoints ac
 - After verification, the user document is loaded from MongoDB so blocked users and role changes take effect immediately.
 - Ownership filters live inside the MongoDB query (edit/delete: `requesterId` for non-admins; status: `status: "inprogress"` plus `requesterId` for donors), so only the owner or an admin can edit/delete and only the owner, a volunteer or an admin can change an in-progress request's status. Donation acceptance will be a single conditional `updateOne` (`status: "pending"`, `requesterId: { $ne: userId }`), so two donors cannot take the same request.
 - Request ids are checked with `isValidRequestId()` (exactly 24 hex characters) before `new ObjectId(id)`; any other value → `400`.
-- Request emails (requester/donor) only appear on logged-in endpoints; the Phase 6 public list and public endpoints never include emails, passwords or whole user documents.
+- Request emails (requester/donor) only appear on logged-in endpoints; public lists and public endpoints never include emails, passwords or whole user documents.
 - Contact messages only store whitelisted fields (`name`, `email`, `message`, `createdAt`) and are length-checked before insert.
 - Stripe verification checks `payment_status === "paid"`, metadata `userId`, and stores records keyed by `stripeSessionId` with a unique index.
 
