@@ -1,12 +1,15 @@
 import {
   changeRequestStatus,
   deleteRequest,
+  donateToRequest,
   editRequest,
   getRequestById,
   insertRequest,
   isValidRequestId,
+  listPendingRequests,
   listRequestsByRequester,
   parseListQuery,
+  parsePublicListQuery,
   pickFormFields,
   validateRequestInput,
   validateStatusUpdate,
@@ -57,6 +60,24 @@ export async function listMyRequests(req, res) {
   }
 
   const result = await listRequestsByRequester(req.db, req.user.id, value);
+  return res.json(result);
+}
+
+/**
+ * GET /api/donation-requests/public?page=&limit=
+ * Public. Returns only pending requests in the public response shape.
+ */
+export async function listPublicRequests(req, res) {
+  const { errors, value } = parsePublicListQuery(req.query);
+
+  if (Object.keys(errors).length > 0) {
+    return res.status(400).json({
+      message: "Please check the query parameters.",
+      errors,
+    });
+  }
+
+  const result = await listPendingRequests(req.db, value);
   return res.json(result);
 }
 
@@ -133,6 +154,37 @@ export async function removeRequest(req, res) {
   return res.json({
     message: "Donation request deleted.",
     id,
+  });
+}
+
+/**
+ * PATCH /api/donation-requests/:id/donate
+ * Active users only. Atomic: pending -> inprogress; requester cannot donate;
+ * a second donor cannot take the same request.
+ */
+export async function donateRequest(req, res) {
+  const { id } = req.params;
+  if (!isValidRequestId(id)) return badId(res);
+
+  const result = await donateToRequest(req.db, id, req.user);
+
+  if (result.outcome === "not_found") {
+    return res.status(404).json({ message: NOT_FOUND_MESSAGE });
+  }
+  if (result.outcome === "own_request") {
+    return res.status(403).json({
+      message: "You cannot donate to your own donation request.",
+    });
+  }
+  if (result.outcome === "not_pending") {
+    return res.status(409).json({
+      message: "This donation request is no longer pending.",
+    });
+  }
+
+  return res.json({
+    message: "Donation request accepted.",
+    request: result.request,
   });
 }
 

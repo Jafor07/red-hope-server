@@ -270,6 +270,41 @@ export function parseListQuery(query) {
   return { errors, value: { page, limit, status } };
 }
 
+/**
+ * Parses `?page=&limit=` for the public pending list.
+ * page starts at 1, limit is 1..10 (default 10). The list only ever shows
+ * pending requests, so there is no status parameter.
+ */
+export function parsePublicListQuery(query) {
+  const source = asObject(query);
+  const errors = {};
+  let page = 1;
+  let limit = REQUEST_LIMITS.perPage;
+
+  if (source.page !== undefined) {
+    const raw = String(source.page).trim();
+    if (!POSITIVE_INT_PATTERN.test(raw)) {
+      errors.page = "Page must be a positive whole number.";
+    } else {
+      page = Number(raw);
+    }
+  }
+
+  if (source.limit !== undefined) {
+    const raw = String(source.limit).trim();
+    if (
+      !POSITIVE_INT_PATTERN.test(raw) ||
+      Number(raw) > REQUEST_LIMITS.maxPerPage
+    ) {
+      errors.limit = `Limit must be a whole number from 1 to ${REQUEST_LIMITS.maxPerPage}.`;
+    } else {
+      limit = Number(raw);
+    }
+  }
+
+  return { errors, value: { page, limit } };
+}
+
 function toIso(value) {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
@@ -299,6 +334,25 @@ export function serializeRequest(doc) {
     donorEmail: doc.donorEmail ?? null,
     createdAt: toIso(doc.createdAt),
     updatedAt: toIso(doc.updatedAt),
+  };
+}
+
+/**
+ * Public shape for the pending list: only what the public page shows
+ * (recipient, location, blood group, date, time). Emails, addresses, the
+ * request message and donor information stay on logged-in endpoints.
+ */
+export function serializePublicRequest(doc) {
+  if (!doc) return null;
+  return {
+    id: doc._id.toString(),
+    recipientName: doc.recipientName ?? "",
+    recipientDistrict: doc.recipientDistrict ?? "",
+    recipientUpazila: doc.recipientUpazila ?? "",
+    bloodGroup: doc.bloodGroup ?? "",
+    donationDate: doc.donationDate ?? "",
+    donationTime: doc.donationTime ?? "",
+    createdAt: toIso(doc.createdAt),
   };
 }
 
@@ -363,12 +417,79 @@ export async function listRequestsByRequester(
   };
 }
 
+/**
+ * Public pending list: only `status: "pending"` requests, newest first.
+ * Returns `{ data, total, page, totalPages }` with the public shape above.
+ */
+export async function listPendingRequests(
+  db,
+  { page = 1, limit = REQUEST_LIMITS.perPage } = {},
+) {
+  const collection = db.collection(REQUESTS_COLLECTION);
+  const filter = { status: "pending" };
+
+  const total = await collection.countDocuments(filter);
+  const totalPages = Math.ceil(total / limit);
+
+  const docs = await collection
+    .find(filter)
+    .sort({ createdAt: -1, _id: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .toArray();
+
+  return {
+    data: docs.map(serializePublicRequest),
+    total,
+    page,
+    totalPages,
+  };
+}
+
 export async function getRequestById(db, id) {
   if (!isValidRequestId(id)) return null;
   const doc = await db
     .collection(REQUESTS_COLLECTION)
     .findOne({ _id: new ObjectId(id) });
   return serializeRequest(doc);
+}
+
+/**
+ * Accept a pending request as its donor (the only way pending -> inprogress).
+ *
+ * Any active user except the request's own requester can donate. The state
+ * and ownership checks live in the update filter, so two donors racing for
+ * the same request can never both win. Donor id, name and email always come
+ * from the verified `user`, never from the request body.
+ *
+ * Returns `{ outcome: "ok", request }`, `"not_found"`, `"own_request"` or
+ * `"not_pending"` (already taken, done or canceled).
+ */
+export async function donateToRequest(db, id, user) {
+  const collection = db.collection(REQUESTS_COLLECTION);
+  const _id = new ObjectId(id);
+
+  const result = await collection.updateOne(
+    { _id, status: "pending", requesterId: { $ne: user.id } },
+    {
+      $set: {
+        status: "inprogress",
+        donorId: user.id,
+        donorName: user.name,
+        donorEmail: user.email,
+        updatedAt: new Date(),
+      },
+    },
+  );
+
+  if (result.modifiedCount === 1) {
+    return { outcome: "ok", request: await getRequestById(db, id) };
+  }
+
+  const existing = await collection.findOne({ _id });
+  if (!existing) return { outcome: "not_found" };
+  if (existing.requesterId === user.id) return { outcome: "own_request" };
+  return { outcome: "not_pending", status: existing.status };
 }
 
 /**

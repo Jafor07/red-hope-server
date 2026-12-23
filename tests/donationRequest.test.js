@@ -11,12 +11,15 @@ import {
   REQUESTS_COLLECTION,
   changeRequestStatus,
   deleteRequest,
+  donateToRequest,
   editRequest,
   getRequestById,
   insertRequest,
   isValidRequestId,
+  listPendingRequests,
   listRequestsByRequester,
   parseListQuery,
+  parsePublicListQuery,
   pickFormFields,
   validateRequestInput,
   validateStatusUpdate,
@@ -254,6 +257,20 @@ test("validateStatusUpdate accepts only done or canceled", () => {
   }
 });
 
+test("parsePublicListQuery applies defaults and rejects bad pagination", () => {
+  assert.deepEqual(parsePublicListQuery({}), {
+    errors: {},
+    value: { page: 1, limit: 10 },
+  });
+  assert.deepEqual(parsePublicListQuery({ page: "2", limit: "3" }), {
+    errors: {},
+    value: { page: 2, limit: 3 },
+  });
+  assert.ok(parsePublicListQuery({ page: "0" }).errors.page);
+  assert.ok(parsePublicListQuery({ limit: "11" }).errors.limit);
+  assert.deepEqual(parsePublicListQuery({ status: "done" }).errors, {});
+});
+
 test("parseListQuery applies defaults and validates page, limit and status", () => {
   assert.deepEqual(parseListQuery({}), {
     errors: {},
@@ -328,7 +345,39 @@ test("donation request endpoints reject requests without a valid token", async (
   }
 });
 
-// --- Model + database (skipped when MONGODB_URI is missing) ---------------
+test("Phase 6 public and donate routes have the correct public/protected behavior", async () => {
+  const publicPath = "/api/donation-requests/public?page=1&limit=3";
+  const publicRes = await fetch(`${baseUrl}${publicPath}`);
+  assert.equal(publicRes.status, 200);
+
+  const publicBody = await publicRes.json();
+  assert.deepEqual(Object.keys(publicBody).sort(), ["data", "page", "total", "totalPages"]);
+  for (const request of publicBody.data) {
+    assert.equal(request.requesterEmail, undefined);
+    assert.equal(request.address, undefined);
+    assert.equal(request.message, undefined);
+  }
+
+  const badPublic = await fetch(`${baseUrl}/api/donation-requests/public?page=0&limit=11`);
+  assert.equal(badPublic.status, 400);
+
+  const id = new ObjectId().toString();
+  const noToken = await fetch(`${baseUrl}/api/donation-requests/${id}/donate`, {
+    method: "PATCH",
+  });
+  assert.equal(noToken.status, 401);
+
+  const badToken = await fetch(`${baseUrl}/api/donation-requests/${id}/donate`, {
+    method: "PATCH",
+    headers: { Authorization: "Bearer not-a-real-jwt" },
+  });
+  assert.equal(badToken.status, 401);
+
+  const badId = await fetch(`${baseUrl}/api/donation-requests/not-an-id/donate`, {
+    method: "PATCH",
+  });
+  assert.equal(badId.status, 401);
+});
 
 const runId = `test-p5-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 let userCounter = 0;
@@ -496,6 +545,87 @@ test(
       const otherList = await listRequestsByRequester(db, other.id, {});
       assert.equal(otherList.total, 1);
       assert.equal(otherList.data[0].requesterId, other.id);
+    } finally {
+      await cleanupTestRequests();
+    }
+  },
+);
+
+test(
+  "listPendingRequests returns only pending requests in the public shape",
+  { skip: !isDbConfigured() && "MONGODB_URI is not configured" },
+  async () => {
+    const db = await getDB();
+    try {
+      const owner = fakeUser({ name: "Public Owner", email: "public.owner@example.com" });
+      const value = validateRequestInput(validInput()).value;
+
+      const pending = await insertRequest(db, owner, value);
+      const done = await insertRequest(db, owner, value);
+      await db.collection(REQUESTS_COLLECTION).updateOne(
+        { _id: new ObjectId(done.id) },
+        { $set: { status: "done" } },
+      );
+
+      const result = await listPendingRequests(db, { page: 1, limit: 10 });
+      const found = result.data.find((item) => item.id === pending.id);
+
+      assert.ok(found);
+      assert.equal(result.data.some((item) => item.id === done.id), false);
+      assert.equal(found.requesterEmail, undefined);
+      assert.equal(found.address, undefined);
+      assert.equal(found.message, undefined);
+      assert.equal(found.donorEmail, undefined);
+      assert.deepEqual(Object.keys(found).sort(), [
+        "bloodGroup",
+        "createdAt",
+        "donationDate",
+        "donationTime",
+        "id",
+        "recipientDistrict",
+        "recipientName",
+        "recipientUpazila",
+      ]);
+    } finally {
+      await cleanupTestRequests();
+    }
+  },
+);
+
+test(
+  "donateToRequest rejects owners and allows exactly one active donor",
+  { skip: !isDbConfigured() && "MONGODB_URI is not configured" },
+  async () => {
+    const db = await getDB();
+    try {
+      const owner = fakeUser({ role: "donor", name: "Request Owner" });
+      const donorA = fakeUser({ role: "donor", name: "Donor A", email: "donor.a@example.com" });
+      const donorB = fakeUser({ role: "volunteer", name: "Donor B", email: "donor.b@example.com" });
+      const created = await insertRequest(
+        db,
+        owner,
+        validateRequestInput(validInput()).value,
+      );
+
+      const byOwner = await donateToRequest(db, created.id, owner);
+      assert.equal(byOwner.outcome, "own_request");
+
+      const first = await donateToRequest(db, created.id, donorA);
+      assert.equal(first.outcome, "ok");
+      assert.equal(first.request.status, "inprogress");
+      assert.equal(first.request.donorId, donorA.id);
+      assert.equal(first.request.donorName, "Donor A");
+      assert.equal(first.request.donorEmail, "donor.a@example.com");
+
+      const second = await donateToRequest(db, created.id, donorB);
+      assert.equal(second.outcome, "not_pending");
+
+      const stored = await getRequestById(db, created.id);
+      assert.equal(stored.status, "inprogress");
+      assert.equal(stored.donorId, donorA.id);
+
+      const missing = await donateToRequest(db, new ObjectId().toString(), donorB);
+      assert.equal(missing.outcome, "not_found");
     } finally {
       await cleanupTestRequests();
     }
