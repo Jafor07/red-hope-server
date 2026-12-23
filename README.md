@@ -26,7 +26,7 @@ The API owns all business rules and security decisions for RoktoSetu:
 | 1 | Setup: Express 5 scaffold, modular folders, DB connection layer, health check, env template | ✅ Done |
 | 2 | JWT verification middleware (JWKS), role/active guards | ✅ Done |
 | 3 | Contact form endpoint (`POST /api/contacts`) | ✅ Done |
-| 5 | Donation request module | ⏳ Planned |
+| 5 | Donation request module: create, my requests (filter + pagination), detail, edit, delete, status | ✅ Done |
 | 6 | Public pending list + atomic donate | ⏳ Planned |
 | 7 | Users, stats, charts | ⏳ Planned |
 | 8 | Donor search endpoint | ⏳ Planned |
@@ -93,7 +93,12 @@ server.js                              # loads dotenv, starts HTTP server outsid
 src/
   app.js                               # express app: cors, json, routes, 404 + error handler
   config/
-    db.js                              # cached MongoDB connection + unique funding index
+    db.js                              # cached MongoDB connection + fundings unique index + donationRequests indexes
+  lib/
+    locations.js                       # validates Bangladesh district/upazila pairs from src/data/*.json
+  data/
+    districts.json                     # 64 districts (bangladesh-geocode, English names)
+    upazilas.json                      # 497 upazilas, linked to districts by district_id
   middleware/
     databaseMiddleware.js              # attaches req.db for database-backed routes
     errorHandler.js                    # 404 handler + single error handler
@@ -107,6 +112,10 @@ src/
       route.js                         # POST /api/contacts (public)
       controller.js                    # validates and saves a contact message
       model.js                         # contacts collection: validation + insert
+    donationRequest/
+      route.js                         # /api/donation-requests endpoints (create, mine, :id, edit, delete, status)
+      controller.js                    # HTTP handlers and status codes
+      model.js                         # validation, ownership filters and donationRequests database access
     health/
       route.js                         # GET /api/health
       controller.js                    # reports database status without leaking secrets
@@ -114,13 +123,15 @@ tests/
   health.test.js                       # node:test smoke tests against the real app
   auth.test.js                         # 401 cases for /api/auth/me + guard unit tests
   contact.test.js                      # contact validation + live POST /api/contacts checks
+  locations.test.js                    # district/upazila data checks
+  donationRequest.test.js              # request validation, query parsing, 401 checks and live model/ownership tests
 ```
 
-Later phases add modules `user`, `donationRequest`, `funding`, `stats` (each with `route.js`, `controller.js`, `model.js`).
+Later phases add modules `user`, `funding`, `stats` (each with `route.js`, `controller.js`, `model.js`).
 
 ## API endpoints
 
-Implemented in Phases 1–3:
+Implemented in Phases 1–5:
 
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |
@@ -128,8 +139,16 @@ Implemented in Phases 1–3:
 | GET | `/api/health` | Public | Server + MongoDB connectivity status |
 | GET | `/api/auth/me` | Logged in (Bearer JWT) | Returns `{ user: { id, name, email, role, status } }` for the token's owner, read fresh from MongoDB |
 | POST | `/api/contacts` | Public | Saves `{ name, email, message }` in the `contacts` collection. Returns `201 { message, id }`, or `400 { message, errors }` with per-field messages |
+| POST | `/api/donation-requests` | Active user | Creates a request from the whitelisted form fields. Returns `201 { message, request }` with `status: "pending"`, the requester taken from the token and empty donor fields |
+| GET | `/api/donation-requests/mine` | Logged in | The caller's own requests, newest first: `{ data, total, page, totalPages }`. Query: `status` (`pending`, `inprogress`, `done`, `canceled`), `page` (from 1), `limit` (1–10, default 10) |
+| GET | `/api/donation-requests/:id` | Logged in | Full request as `{ request }`; `400` for a malformed id, `404` when missing |
+| PATCH | `/api/donation-requests/:id` | Owner or admin | Updates only the form fields and returns `{ message, request }`. Status, requester and donor fields can never be changed here |
+| DELETE | `/api/donation-requests/:id` | Owner or admin | Deletes the request and returns `{ message, id }` |
+| PATCH | `/api/donation-requests/:id/status` | Owner, volunteer or admin | Changes an `inprogress` request to `done` or `canceled` only. Any other body status → `400`; not in progress → `409`; `403` for a donor who is not the owner |
 
 Contact validation (server-side, `src/module/contact/model.js`): name 2–80 characters (trimmed, inner whitespace collapsed), valid email up to 254 characters (trimmed and lower-cased), message 10–2000 characters (trimmed). Only those three fields and a server-set `createdAt` are stored; any other field in the body is ignored.
+
+Donation request validation (server-side, `src/module/donationRequest/model.js`): `recipientName` 2–80, `hospitalName` 2–120, `address` 5–200, `message` 10–1000 (trimmed, inner whitespace collapsed on single-line fields), `bloodGroup` one of the eight groups, `recipientDistrict` + `recipientUpazila` must be a real pair from the local Bangladesh data, `donationDate` a real `YYYY-MM-DD` date between 2000 and 2100, `donationTime` a 24-hour `HH:mm` time. Body fields outside the nine form fields (for example `requesterId`, `status`, `donorId`, `role`) are ignored on create and edit. The requester is always `req.user` (id, name, email from the token + database), `status` is always `pending` on create, and `donorId/donorName/donorEmail` start as `null`.
 
 How the JWT check works: the client calls `authClient.token()` (Better Auth JWT plugin) and sends `Authorization: Bearer <token>`. `verifyToken` checks the signature against `${CLIENT_URL}/api/auth/jwks` with issuer and audience equal to `CLIENT_URL`, rejects missing/malformed/expired/tampered tokens with `401`, then loads the user by `_id = new ObjectId(payload.sub)` from the `user` collection. Every protected route composes it with `requireRole(...)` and/or `requireActive` from `src/middleware/requireRole.js`.
 
@@ -138,12 +157,7 @@ Planned endpoints (per the build guide):
 | Method | Endpoint | Access |
 | --- | --- | --- |
 | GET | `/api/donation-requests/public` | Public (pending only) |
-| GET | `/api/donation-requests/mine` | Logged in |
-| GET | `/api/donation-requests/:id` | Logged in |
-| POST | `/api/donation-requests` | Active user |
-| PATCH / DELETE | `/api/donation-requests/:id` | Owner or admin |
 | PATCH | `/api/donation-requests/:id/donate` | Active user, not the requester |
-| PATCH | `/api/donation-requests/:id/status` | Owner, volunteer or admin |
 | GET | `/api/donation-requests` | Volunteer, admin |
 | GET | `/api/donors/search` | Public (active donors, no private data) |
 | GET | `/api/users`, PATCH `/api/users/:id/status`, PATCH `/api/users/:id/role` | Admin |
@@ -157,9 +171,9 @@ Conventions: `/public` and `/mine` are declared before `/:id`; list endpoints ac
 
 - JWT is verified against `${CLIENT_URL}/api/auth/jwks` with issuer and audience both equal to `CLIENT_URL`.
 - After verification, the user document is loaded from MongoDB so blocked users and role changes take effect immediately.
-- Ownership filters live inside the MongoDB query; donation acceptance is a single conditional `updateOne` (`status: "pending"`, `requesterId: { $ne: userId }`), so two donors cannot take the same request.
-- MongoDB `ObjectId.isValid()` is checked before using an id.
-- Public responses never include emails, passwords or whole user documents.
+- Ownership filters live inside the MongoDB query (edit/delete: `requesterId` for non-admins; status: `status: "inprogress"` plus `requesterId` for donors), so only the owner or an admin can edit/delete and only the owner, a volunteer or an admin can change an in-progress request's status. Donation acceptance will be a single conditional `updateOne` (`status: "pending"`, `requesterId: { $ne: userId }`), so two donors cannot take the same request.
+- Request ids are checked with `isValidRequestId()` (exactly 24 hex characters) before `new ObjectId(id)`; any other value → `400`.
+- Request emails (requester/donor) only appear on logged-in endpoints; the Phase 6 public list and public endpoints never include emails, passwords or whole user documents.
 - Contact messages only store whitelisted fields (`name`, `email`, `message`, `createdAt`) and are length-checked before insert.
 - Stripe verification checks `payment_status === "paid"`, metadata `userId`, and stores records keyed by `stripeSessionId` with a unique index.
 
