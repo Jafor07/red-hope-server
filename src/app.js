@@ -14,10 +14,18 @@ const app = express();
 
 // The browser only talks to the Express API from the client origin
 // (CLIENT_URL must match BETTER_AUTH_URL on the client, without a trailing slash).
-const allowedOrigin = process.env.CLIENT_URL || "http://localhost:3000";
+const allowedOrigin = (process.env.CLIENT_URL || "http://localhost:3000").replace(/\/+$/, "");
+
+const corsOptions = {
+  origin: allowedOrigin,
+  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204,
+};
 
 app.disable("x-powered-by");
-app.use(cors({ origin: allowedOrigin }));
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/", (req, res) => {

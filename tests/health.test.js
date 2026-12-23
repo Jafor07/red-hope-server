@@ -50,6 +50,22 @@ test("CORS allows the configured client origin", async () => {
   assert.equal(res.headers.get("x-powered-by"), null);
 });
 
+test("CORS preflight returns 204 with authorization headers", async () => {
+  const origin = (process.env.CLIENT_URL || "http://localhost:3000").replace(/\/+$/, "");
+  const res = await fetch(`${baseUrl}/api/fundings/checkout`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: origin,
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization,content-type",
+    },
+  });
+  assert.equal(res.status, 204);
+  assert.equal(res.headers.get("access-control-allow-origin"), origin);
+  assert.match(res.headers.get("access-control-allow-methods") || "", /POST/);
+  assert.match(res.headers.get("access-control-allow-headers") || "", /Authorization/i);
+});
+
 test("unknown routes return 404 JSON", async () => {
   const res = await fetch(`${baseUrl}/api/does-not-exist`);
   assert.equal(res.status, 404);
