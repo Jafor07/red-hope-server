@@ -24,7 +24,7 @@ export async function verifyToken(req, res, next) {
     return res.status(401).json({ message: "Please log in again" });
   }
 
-  const url = process.env.CLIENT_URL;
+  const url = (process.env.CLIENT_URL || "").replace(/\/+$/, "");
   if (!url) {
     return res.status(500).json({ message: "Authentication is not configured" });
   }
@@ -39,9 +39,13 @@ export async function verifyToken(req, res, next) {
       issuer: url,
       audience: url,
     }));
-  } catch {
+  } catch (error) {
     // Expired, tampered, wrong issuer/audience, or the JWKS is unreachable.
-    return res.status(401).json({ message: "Please log in again" });
+    const code = error?.code || error?.name || "JWT_INVALID";
+    return res.status(401).json({
+      message: "Please log in again",
+      code,
+    });
   }
 
   // Don't let a malformed `sub` crash ObjectId creation.
@@ -50,7 +54,10 @@ export async function verifyToken(req, res, next) {
   }
 
   if (!isDbConfigured()) {
-    return res.status(503).json({ message: "Database is not configured" });
+    return res.status(503).json({
+      message: "Database is not configured",
+      code: "DATABASE_NOT_CONFIGURED",
+    });
   }
 
   let user;
@@ -67,7 +74,10 @@ export async function verifyToken(req, res, next) {
   }
 
   if (!user) {
-    return res.status(401).json({ message: "Account not found" });
+    return res.status(401).json({
+      message: "Account not found",
+      code: "ACCOUNT_NOT_FOUND",
+    });
   }
 
   const { name, email, role, status } = user;
