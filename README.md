@@ -31,7 +31,7 @@ The API owns all business rules and security decisions for RoktoSetu:
 | 7 | Users, stats, charts | ✅ Done |
 | 8 | Donor search endpoint | ✅ Done |
 | 9 | Stripe Checkout + verify + funding history | ✅ Done |
-| 11 | Production deployment checks | ⏳ Planned |
+| 11 | Production deployment checks | ✅ Prepared |
 
 ## Tech stack and npm packages
 
@@ -85,6 +85,19 @@ Copy `.env.example` to `.env`. **Never commit `.env`** — only `.env.example` w
 | `STRIPE_SECRET_KEY` | Phase 9 | Stripe secret key in test mode (`sk_test_...`) |
 
 `MONGODB_URI` and `DB_NAME` must match the client. In production, `CLIENT_URL` must equal the client's `BETTER_AUTH_URL` exactly.
+
+## Phase 11 — deployment checklist
+
+`vercel.json` routes every Express request to `server.js`, while `server.js` exports the app and only listens outside production.
+
+1. Create a Vercel project for this repository.
+2. Set `MONGODB_URI`, `DB_NAME`, `CLIENT_URL` and `STRIPE_SECRET_KEY` in Vercel.
+3. Deploy with `CLIENT_URL=https://<client-domain>` and no trailing slash.
+4. Verify `/api/health` returns `200` and `/api/donation-requests/public` returns public JSON.
+5. Deploy the client after the server domain is known, then set the client's `NEXT_PUBLIC_API_URL` and `BETTER_AUTH_URL` to the exact production origins.
+6. Add the MongoDB Atlas IP/network configuration used by the host and keep test-mode Stripe keys only.
+
+Never put secrets in `vercel.json` or commit `.env` files.
 
 ## Project structure
 
