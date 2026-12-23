@@ -10,6 +10,7 @@ import {
   listRequestsByRequester,
   parseListQuery,
   parsePublicListQuery,
+  listRequestsForStaff,
   pickFormFields,
   validateRequestInput,
   validateStatusUpdate,
@@ -85,6 +86,15 @@ export async function listPublicRequests(req, res) {
  * GET /api/donation-requests/:id
  * Logged in. Returns the full request.
  */
+export async function listAllRequests(req, res) {
+  const { errors, value } = parseListQuery(req.query);
+  if (Object.keys(errors).length) {
+    return res.status(400).json({ message: "Please check the query parameters.", errors });
+  }
+  const result = await listRequestsForStaff(req.db, value);
+  return res.json(result);
+}
+
 export async function getRequest(req, res) {
   const { id } = req.params;
   if (!isValidRequestId(id)) return badId(res);

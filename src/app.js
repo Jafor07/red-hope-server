@@ -4,6 +4,8 @@ import healthRoutes from "./module/health/route.js";
 import authRoutes from "./module/auth/route.js";
 import contactRoutes from "./module/contact/route.js";
 import donationRequestRoutes from "./module/donationRequest/route.js";
+import userRoutes from "./module/user/route.js";
+import statsRoutes from "./module/stats/route.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -29,8 +31,10 @@ app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/contacts", contactRoutes);
 app.use("/api/donation-requests", donationRequestRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/stats", statsRoutes);
 
-// Later phases mount users, stats and fundings under /api here.
+// Later phases mount fundings under /api here.
 
 app.use(notFoundHandler);
 app.use(errorHandler);

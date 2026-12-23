@@ -446,6 +446,24 @@ export async function listPendingRequests(
   };
 }
 
+export async function listRequestsForStaff(db, { page, limit, status }) {
+  const collection = db.collection(REQUESTS_COLLECTION);
+  const filter = status ? { status } : {};
+  const total = await collection.countDocuments(filter);
+  const docs = await collection
+    .find(filter)
+    .sort({ createdAt: -1, _id: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .toArray();
+  return {
+    data: docs.map(serializeRequest),
+    total,
+    page,
+    totalPages: Math.ceil(total / limit),
+  };
+}
+
 export async function getRequestById(db, id) {
   if (!isValidRequestId(id)) return null;
   const doc = await db

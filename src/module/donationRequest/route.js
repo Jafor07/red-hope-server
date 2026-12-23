@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireActive } from "../../middleware/requireRole.js";
+import { requireActive, requireRole } from "../../middleware/requireRole.js";
 import { verifyToken } from "../../middleware/verifyToken.js";
 import { databaseMiddleware } from "../../middleware/databaseMiddleware.js";
 import {
@@ -8,6 +8,7 @@ import {
   getRequest,
   listMyRequests,
   listPublicRequests,
+  listAllRequests,
   removeRequest,
   updateRequest,
   updateRequestStatus,
@@ -18,6 +19,7 @@ const router = Router();
 // /public and /mine are declared before /:id.
 router.get("/public", databaseMiddleware, listPublicRequests);
 router.get("/mine", verifyToken, databaseMiddleware, listMyRequests);
+router.get("/", verifyToken, requireRole("admin", "volunteer"), databaseMiddleware, listAllRequests);
 
 // Public pending list arrives in Phase 6 (GET /public, declared before /:id).
 

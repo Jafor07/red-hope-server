@@ -27,8 +27,8 @@ The API owns all business rules and security decisions for RoktoSetu:
 | 2 | JWT verification middleware (JWKS), role/active guards | ✅ Done |
 | 3 | Contact form endpoint (`POST /api/contacts`) | ✅ Done |
 | 5 | Donation request module: create, my requests (filter + pagination), detail, edit, delete, status | ✅ Done |
-| 6 | Public pending list + atomic donate | ⏳ Planned |
-| 7 | Users, stats, charts | ⏳ Planned |
+| 6 | Public pending list + atomic donate | ✅ Done |
+| 7 | Users, stats, charts | ✅ Done |
 | 8 | Donor search endpoint | ⏳ Planned |
 | 9 | Stripe Checkout + verify + funding history | ⏳ Planned |
 | 11 | Production deployment checks | ⏳ Planned |
