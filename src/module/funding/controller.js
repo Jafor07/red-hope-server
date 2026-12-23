@@ -23,7 +23,7 @@ export async function createCheckout(req, res, next) {
           unit_amount: amount * 100,
           product_data: {
             name: "RoktoSetu blood donation fund",
-            description: `Supporting blood donation efforts — ${amount} BDT`,
+            description: `Supporting blood donation efforts - ${amount} BDT`,
           },
         },
       }],

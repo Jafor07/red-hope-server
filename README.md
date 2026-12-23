@@ -1,10 +1,10 @@
-# RoktoSetu — Server (Blood Donation Platform API)
+# RoktoSetu - Server (Blood Donation Platform API)
 
 This is the **Express 5 + MongoDB REST API** for RoktoSetu, the blood donation platform. The Next.js 16 frontend lives in the companion repository [`red-hope-client`](https://github.com/Jafor07/red-hope-client).
 
 - **Live API URL:** https://red-hope-server-pi.vercel.app
 - **Client repository:** https://github.com/Jafor07/red-hope-client
-- **Assignment:** Programming Hero Assignment 10 — Blood Donation Application (CAT_0002)
+- **Assignment:** Programming Hero Assignment 10 - Blood Donation Application (CAT_0002)
 
 ## Purpose
 
@@ -71,7 +71,7 @@ npm run dev
 
 ## Environment variables
 
-Copy `.env.example` to `.env`. **Never commit `.env`** — only `.env.example` with empty values is committed.
+Copy `.env.example` to `.env`. **Never commit `.env`** - only `.env.example` with empty values is committed.
 
 | Variable | Required | Notes |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ Copy `.env.example` to `.env`. **Never commit `.env`** — only `.env.example` w
 
 `MONGODB_URI` and `DB_NAME` must match the client. In production, `CLIENT_URL` must equal the client's `BETTER_AUTH_URL` exactly.
 
-## Phase 11 — deployment checklist
+## Phase 11 - deployment checklist
 
 `vercel.json` routes every Express request to `server.js`, while `server.js` exports the app and only listens outside production.
 
