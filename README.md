@@ -30,7 +30,7 @@ The API owns all business rules and security decisions for RoktoSetu:
 | 6 | Public pending list + atomic donate | ✅ Done |
 | 7 | Users, stats, charts | ✅ Done |
 | 8 | Donor search endpoint | ✅ Done |
-| 9 | Stripe Checkout + verify + funding history | ⏳ Planned |
+| 9 | Stripe Checkout + verify + funding history | ✅ Done |
 | 11 | Production deployment checks | ⏳ Planned |
 
 ## Tech stack and npm packages
