@@ -2,7 +2,7 @@
 
 This is the **Express 5 + MongoDB REST API** for RoktoSetu, the blood donation platform. The Next.js 16 frontend lives in the companion repository [`red-hope-client`](https://github.com/Jafor07/red-hope-client).
 
-- **Live API URL:** _to be added after deployment (Phase 11)_
+- **Live API URL:** https://red-hope-server-pi.vercel.app
 - **Client repository:** https://github.com/Jafor07/red-hope-client
 - **Assignment:** Programming Hero Assignment 10 — Blood Donation Application (CAT_0002)
 
@@ -31,7 +31,7 @@ The API owns all business rules and security decisions for RoktoSetu:
 | 7 | Users, stats, charts | ✅ Done |
 | 8 | Donor search endpoint | ✅ Done |
 | 9 | Stripe Checkout + verify + funding history | ✅ Done |
-| 11 | Production deployment checks | ✅ Prepared |
+| 11 | Production deployment checks | ✅ Deployed |
 
 ## Tech stack and npm packages
 
@@ -140,7 +140,7 @@ tests/
   donationRequest.test.js              # request validation, query parsing, 401 checks and live model/ownership tests
 ```
 
-Later phases add modules `user`, `funding`, `stats` (each with `route.js`, `controller.js`, `model.js`).
+Phase modules now include `user`, `funding`, `stats`, `donor`, and `donationRequest` under `src/module/`, each with modular route/controller/model files.
 
 ## API endpoints
 
