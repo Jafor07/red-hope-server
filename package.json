@@ -1,0 +1,31 @@
+{
+  "name": "red-hope-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RoktoSetu — Blood Donation Platform REST API (Express 5 + MongoDB)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "blood-donation",
+    "express",
+    "mongodb",
+    "roktosetu"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jose": "^6.3.1",
+    "mongodb": "^7.10.1",
+    "stripe": "^23.4.0"
+  }
+}
