@@ -24,7 +24,7 @@ The API owns all business rules and security decisions for RoktoSetu:
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Setup: Express 5 scaffold, modular folders, DB connection layer, health check, env template | ✅ Done |
-| 2 | JWT verification middleware (JWKS), role/active guards | ⏳ Planned |
+| 2 | JWT verification middleware (JWKS), role/active guards | ✅ Done |
 | 5 | Donation request module | ⏳ Planned |
 | 6 | Public pending list + atomic donate | ⏳ Planned |
 | 7 | Users, stats, charts, contact | ⏳ Planned |
@@ -96,24 +96,33 @@ src/
   middleware/
     databaseMiddleware.js              # attaches req.db for database-backed routes
     errorHandler.js                    # 404 handler + single error handler
+    verifyToken.js                     # verifies Better Auth JWT (JWKS) and loads req.user from MongoDB
+    requireRole.js                     # requireRole(...roles) and requireActive guards
   module/
+    auth/
+      route.js                         # GET /api/auth/me (verifyToken)
+      controller.js                    # returns the verified user
     health/
       route.js                         # GET /api/health
       controller.js                    # reports database status without leaking secrets
 tests/
   health.test.js                       # node:test smoke tests against the real app
+  auth.test.js                         # 401 cases for /api/auth/me + guard unit tests
 ```
 
-Later phases add `src/middleware/verifyToken.js`, `src/middleware/requireRole.js`, and modules `user`, `donationRequest`, `funding`, `stats`, `contact` (each with `route.js`, `controller.js`, `model.js`).
+Later phases add modules `user`, `donationRequest`, `funding`, `stats`, `contact` (each with `route.js`, `controller.js`, `model.js`).
 
 ## API endpoints
 
-Implemented in Phase 1:
+Implemented in Phases 1–2:
 
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |
 | GET | `/` | Public | Service name and running status |
 | GET | `/api/health` | Public | Server + MongoDB connectivity status |
+| GET | `/api/auth/me` | Logged in (Bearer JWT) | Returns `{ user: { id, name, email, role, status } }` for the token's owner, read fresh from MongoDB |
+
+How the JWT check works: the client calls `authClient.token()` (Better Auth JWT plugin) and sends `Authorization: Bearer <token>`. `verifyToken` checks the signature against `${CLIENT_URL}/api/auth/jwks` with issuer and audience equal to `CLIENT_URL`, rejects missing/malformed/expired/tampered tokens with `401`, then loads the user by `_id = new ObjectId(payload.sub)` from the `user` collection. Every protected route composes it with `requireRole(...)` and/or `requireActive` from `src/middleware/requireRole.js`.
 
 Planned endpoints (per the build guide):
 
