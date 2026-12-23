@@ -41,21 +41,37 @@ export async function connectDB() {
 }
 
 /**
- * Unique index on fundings.stripeSessionId so verifying the same Stripe
- * Checkout session twice can never create a second funding record.
+ * Indexes:
+ * - unique index on fundings.stripeSessionId so verifying the same Stripe
+ *   Checkout session twice can never create a second funding record;
+ * - indexes on donationRequests for the "my requests" list (newest first,
+ *   optional status filter) and the public/all-requests lists added later.
  */
 export async function ensureIndexes(db) {
   if (!indexesPromise) {
-    indexesPromise = db
-      .collection("fundings")
-      .createIndex(
-        { stripeSessionId: 1 },
-        { unique: true, name: "uniq_stripe_session_id" },
-      )
-      .catch((error) => {
-        indexesPromise = undefined;
-        throw error;
-      });
+    indexesPromise = Promise.all([
+      db
+        .collection("fundings")
+        .createIndex(
+          { stripeSessionId: 1 },
+          { unique: true, name: "uniq_stripe_session_id" },
+        ),
+      db
+        .collection("donationRequests")
+        .createIndex(
+          { requesterId: 1, createdAt: -1 },
+          { name: "requester_created" },
+        ),
+      db
+        .collection("donationRequests")
+        .createIndex(
+          { status: 1, createdAt: -1 },
+          { name: "status_created" },
+        ),
+    ]).catch((error) => {
+      indexesPromise = undefined;
+      throw error;
+    });
   }
   return indexesPromise;
 }
