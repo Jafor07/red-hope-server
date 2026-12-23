@@ -67,3 +67,18 @@ export async function getDB() {
   await ensureIndexes(db);
   return db;
 }
+
+/**
+ * Closes the shared client and resets cached state. Used by tests and
+ * graceful shutdown so the process can exit cleanly. A later call to
+ * connectDB() opens a fresh client.
+ */
+export async function closeDB() {
+  const current = client;
+  client = undefined;
+  connectionPromise = undefined;
+  indexesPromise = undefined;
+  if (current) {
+    await current.close();
+  }
+}

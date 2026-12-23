@@ -25,9 +25,10 @@ The API owns all business rules and security decisions for RoktoSetu:
 | --- | --- | --- |
 | 1 | Setup: Express 5 scaffold, modular folders, DB connection layer, health check, env template | ✅ Done |
 | 2 | JWT verification middleware (JWKS), role/active guards | ✅ Done |
+| 3 | Contact form endpoint (`POST /api/contacts`) | ✅ Done |
 | 5 | Donation request module | ⏳ Planned |
 | 6 | Public pending list + atomic donate | ⏳ Planned |
-| 7 | Users, stats, charts, contact | ⏳ Planned |
+| 7 | Users, stats, charts | ⏳ Planned |
 | 8 | Donor search endpoint | ⏳ Planned |
 | 9 | Stripe Checkout + verify + funding history | ⏳ Planned |
 | 11 | Production deployment checks | ⏳ Planned |
@@ -102,25 +103,33 @@ src/
     auth/
       route.js                         # GET /api/auth/me (verifyToken)
       controller.js                    # returns the verified user
+    contact/
+      route.js                         # POST /api/contacts (public)
+      controller.js                    # validates and saves a contact message
+      model.js                         # contacts collection: validation + insert
     health/
       route.js                         # GET /api/health
       controller.js                    # reports database status without leaking secrets
 tests/
   health.test.js                       # node:test smoke tests against the real app
   auth.test.js                         # 401 cases for /api/auth/me + guard unit tests
+  contact.test.js                      # contact validation + live POST /api/contacts checks
 ```
 
-Later phases add modules `user`, `donationRequest`, `funding`, `stats`, `contact` (each with `route.js`, `controller.js`, `model.js`).
+Later phases add modules `user`, `donationRequest`, `funding`, `stats` (each with `route.js`, `controller.js`, `model.js`).
 
 ## API endpoints
 
-Implemented in Phases 1–2:
+Implemented in Phases 1–3:
 
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |
 | GET | `/` | Public | Service name and running status |
 | GET | `/api/health` | Public | Server + MongoDB connectivity status |
 | GET | `/api/auth/me` | Logged in (Bearer JWT) | Returns `{ user: { id, name, email, role, status } }` for the token's owner, read fresh from MongoDB |
+| POST | `/api/contacts` | Public | Saves `{ name, email, message }` in the `contacts` collection. Returns `201 { message, id }`, or `400 { message, errors }` with per-field messages |
+
+Contact validation (server-side, `src/module/contact/model.js`): name 2–80 characters (trimmed, inner whitespace collapsed), valid email up to 254 characters (trimmed and lower-cased), message 10–2000 characters (trimmed). Only those three fields and a server-set `createdAt` are stored; any other field in the body is ignored.
 
 How the JWT check works: the client calls `authClient.token()` (Better Auth JWT plugin) and sends `Authorization: Bearer <token>`. `verifyToken` checks the signature against `${CLIENT_URL}/api/auth/jwks` with issuer and audience equal to `CLIENT_URL`, rejects missing/malformed/expired/tampered tokens with `401`, then loads the user by `_id = new ObjectId(payload.sub)` from the `user` collection. Every protected route composes it with `requireRole(...)` and/or `requireActive` from `src/middleware/requireRole.js`.
 
@@ -137,7 +146,6 @@ Planned endpoints (per the build guide):
 | PATCH | `/api/donation-requests/:id/status` | Owner, volunteer or admin |
 | GET | `/api/donation-requests` | Volunteer, admin |
 | GET | `/api/donors/search` | Public (active donors, no private data) |
-| POST | `/api/contacts` | Public |
 | GET | `/api/users`, PATCH `/api/users/:id/status`, PATCH `/api/users/:id/role` | Admin |
 | GET | `/api/stats`, `/api/stats/chart` | Volunteer, admin |
 | GET | `/api/fundings` | Logged in |
@@ -152,6 +160,7 @@ Conventions: `/public` and `/mine` are declared before `/:id`; list endpoints ac
 - Ownership filters live inside the MongoDB query; donation acceptance is a single conditional `updateOne` (`status: "pending"`, `requesterId: { $ne: userId }`), so two donors cannot take the same request.
 - MongoDB `ObjectId.isValid()` is checked before using an id.
 - Public responses never include emails, passwords or whole user documents.
+- Contact messages only store whitelisted fields (`name`, `email`, `message`, `createdAt`) and are length-checked before insert.
 - Stripe verification checks `payment_status === "paid"`, metadata `userId`, and stores records keyed by `stripeSessionId` with a unique index.
 
 ## Git workflow

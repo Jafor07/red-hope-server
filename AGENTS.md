@@ -45,5 +45,7 @@ Read the assignment brief (`Assignment-10_CAT_0002.pdf`) and the build guide bef
 ## Runtime notes
 
 - `server.js` imports `dotenv/config` first, listens only when `NODE_ENV !== "production"` (Vercel imports the default export).
-- `src/config/db.js` caches the connection promise and creates the unique index on `fundings.stripeSessionId`.
+- `src/config/db.js` caches the connection promise and creates the unique index on `fundings.stripeSessionId`. `getDB()` returns the shared database handle with indexes ensured; `closeDB()` closes the client and resets cached state (used by tests).
 - CORS origin is `process.env.CLIENT_URL` (must match the client `BETTER_AUTH_URL` exactly, no trailing slash).
+- `GET /api/auth/me` is mounted at `/api/auth` (verifyToken) as the live JWT check endpoint.
+- Contact module (Phase 3): `POST /api/contacts` is public, uses `databaseMiddleware`, validates with `validateContactInput()` (name 2–80, email ≤254 and pattern-checked, message 10–2000; extra body fields ignored) and inserts only `{ name, email, message, createdAt }` into the `contacts` collection. Tests cover validation, a live insert (cleaned up after) and the over-length rejection.
