@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import healthRoutes from "./module/health/route.js";
+import authRoutes from "./module/auth/route.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -23,7 +24,9 @@ app.get("/", (req, res) => {
 
 app.use("/api/health", healthRoutes);
 
-// Phase 2+ modules (auth-protected, database-backed) are mounted under /api here.
+app.use("/api/auth", authRoutes);
+
+// Phase 3+ modules (auth-protected, database-backed) are mounted under /api here.
 
 app.use(notFoundHandler);
 app.use(errorHandler);
