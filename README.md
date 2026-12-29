@@ -12,6 +12,7 @@ Use this account only for assignment testing and demonstration:
 
 - **Email:** `p7.admin.1798041482867@example.com`
 - **Password:** `P7Admin123!`
+
 Stripe test card: 4242 4242 4242 4242, any future expiry, any CVC.
 The account has the `admin` role and can access All Users, All Donation Requests, dashboard statistics and role/status management.
 
